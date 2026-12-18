@@ -24,3 +24,19 @@ test('redirects a learner away from the reviewer dashboard', () => {
   render(<App />);
   expect(screen.getByRole('heading', { name: /access denied/i })).toBeInTheDocument();
 });
+
+test('redirects a contributor away from admin users page', () => {
+  localStorage.setItem('token', 'valid-token');
+  localStorage.setItem('user', JSON.stringify({ role: 'CONTRIBUTOR' }));
+  window.history.replaceState({}, '', '/admin/users');
+  render(<App />);
+  expect(screen.getByRole('heading', { name: /access denied/i })).toBeInTheDocument();
+});
+
+test('renders embedded learning resources on the catalogue page', () => {
+  window.history.replaceState({}, '', '/resources');
+  render(<App />);
+  expect(screen.getByRole('heading', { name: /learning sources/i })).toBeInTheDocument();
+  expect(screen.getByText(/spring in action/i)).toBeInTheDocument();
+  expect(screen.getByText(/telusko/i)).toBeInTheDocument();
+});

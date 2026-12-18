@@ -71,12 +71,21 @@ export default function Register() {
             <div className="field-row">
               <div className="field">
                 <label htmlFor="password">Password</label>
-                <div className="input-wrap"><LockIcon/><input id="password" type="password" name="password" placeholder="Create password" value={formData.password} onChange={handleChange} required /></div>
+                <div className="input-wrap"><LockIcon/><input id="password" type="password" name="password" placeholder="Min. 6 characters" minLength={6} value={formData.password} onChange={handleChange} required /></div>
               </div>
               <div className="field">
                 <label htmlFor="role">Join as</label>
                 <select id="role" name="role" value={formData.role} onChange={handleChange}><option value="LEARNER">Learner</option><option value="CONTRIBUTOR">Contributor</option></select>
               </div>
+            </div>
+            <div className="field">
+              <label htmlFor="preferredLanguage">Preferred language</label>
+              <select id="preferredLanguage" name="preferredLanguage" value={formData.preferredLanguage} onChange={handleChange}>
+                <option value="en">English</option>
+                <option value="te">Telugu</option>
+                <option value="hi">Hindi</option>
+                <option value="ta">Tamil</option>
+              </select>
             </div>
             <button className="primary-button" type="submit" disabled={loading}>{loading ? 'Creating account...' : 'Create free account'}</button>
           </form>

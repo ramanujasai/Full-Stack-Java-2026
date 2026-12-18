@@ -12,6 +12,7 @@ export default function LearnerDashboard() {
   const [bookmarks, setBookmarks] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [expandedEnrollment, setExpandedEnrollment] = useState(null);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [updatingEnrollment, setUpdatingEnrollment] = useState(null);
@@ -45,18 +46,29 @@ export default function LearnerDashboard() {
 
   const completed = enrollments.filter((item) => item.status === 'COMPLETED').length;
   const activeEnrollments = enrollments.filter((item) => item.status !== 'COMPLETED');
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const completeNextStep = async (enrollment) => {
-    const nextItem = enrollment.items?.find((item) => item.status !== 'COMPLETED');
-    if (!nextItem) return;
-    setUpdatingEnrollment(enrollment.id);
+  const updateStepStatus = async (enrollmentId, pathItemId, status) => {
+    setUpdatingEnrollment(`${enrollmentId}-${pathItemId}`);
     setProgressError('');
     try {
-      const { data } = await api.patch(`/enrollments/${enrollment.id}/progress/${nextItem.pathItemId}`, { status: 'COMPLETED' });
-      setEnrollments((current) => current.map((item) => item.id === enrollment.id ? data : item));
+      const { data } = await api.patch(`/enrollments/${enrollmentId}/progress/${pathItemId}`, { status });
+      setEnrollments((current) => current.map((item) => (item.id === enrollmentId ? data : item)));
     } catch (requestError) {
       setProgressError(getErrorMessage(requestError, 'Could not update your learning progress.'));
     } finally { setUpdatingEnrollment(null); }
+  };
+
+  const completeNextStep = (enrollment) => {
+    const nextItem = enrollment.items?.find((item) => item.status !== 'COMPLETED');
+    if (nextItem) updateStepStatus(enrollment.id, nextItem.pathItemId, 'COMPLETED');
+  };
+
+  const markAllRead = async () => {
+    try {
+      await api.patch('/notifications/read-all');
+      setNotifications((curr) => curr.map((n) => ({ ...n, read: true })));
+    } catch { /* non-blocking */ }
   };
 
   const submitQuickSearch = (event) => {
@@ -91,13 +103,76 @@ export default function LearnerDashboard() {
               {errors.enrollments && <p className="portal-alert" role="alert">{errors.enrollments}</p>}
               {progressError && <p className="portal-alert" role="alert">{progressError}</p>}
               {!loading && !errors.enrollments && enrollments.length === 0 && <div className="portal-empty"><h3>Your next step starts here</h3><p>Enroll in a learning path to record progress as you complete resources.</p><Link className="portal-button portal-button-secondary" to="/paths">Explore paths</Link></div>}
-              <div className="portal-enrollment-list">{enrollments.map((entry) => (
-                <article className="portal-enrollment" key={entry.id}>
-                  <div className="portal-enrollment-icon">{entry.pathTitle?.charAt(0) || 'P'}</div>
-                  <div className="portal-enrollment-body"><p className="portal-meta">{entry.pathTopic || 'Learning path'} · {entry.pathLevel || ''}</p><h3>{entry.pathTitle || 'Learning path'}</h3><div className="portal-progress"><span style={{ width: `${Math.min(100, entry.completionPercent || 0)}%` }} /></div><small>{entry.completedItems || 0} of {entry.totalItems || 0} steps complete</small></div>
-                  <div className="portal-enrollment-actions"><b className="portal-percent">{entry.completionPercent || 0}%</b>{entry.status !== 'COMPLETED' && entry.items?.some((item) => item.status !== 'COMPLETED') && <button className="portal-inline-action" type="button" disabled={updatingEnrollment === entry.id} onClick={() => completeNextStep(entry)}>{updatingEnrollment === entry.id ? 'Saving…' : 'Complete next step'}</button>}</div>
-                </article>
-              ))}</div>
+              <div className="portal-enrollment-list">{enrollments.map((entry) => {
+                const isExpanded = expandedEnrollment === entry.id;
+                const nextItem = entry.items?.find((item) => item.status !== 'COMPLETED');
+                return (
+                  <article className="portal-enrollment-card" key={entry.id}>
+                    <div className="portal-enrollment">
+                      <div className="portal-enrollment-icon">{entry.pathTitle?.charAt(0) || 'P'}</div>
+                      <div className="portal-enrollment-body">
+                        <p className="portal-meta">{entry.pathTopic || 'Learning path'} · {entry.pathLevel || ''}</p>
+                        <h3>{entry.pathTitle || 'Learning path'}</h3>
+                        <div className="portal-progress"><span style={{ width: `${Math.min(100, entry.completionPercent || 0)}%` }} /></div>
+                        <small>{entry.completedItems || 0} of {entry.totalItems || 0} steps complete</small>
+                      </div>
+                      <div className="portal-enrollment-actions">
+                        <b className="portal-percent">{entry.completionPercent || 0}%</b>
+                        {entry.status !== 'COMPLETED' && nextItem && (
+                          <button
+                            className="portal-inline-action"
+                            type="button"
+                            disabled={updatingEnrollment === `${entry.id}-${nextItem.pathItemId}`}
+                            onClick={() => completeNextStep(entry)}
+                          >
+                            {updatingEnrollment === `${entry.id}-${nextItem.pathItemId}` ? 'Saving…' : 'Complete next step'}
+                          </button>
+                        )}
+                        <button
+                          className="portal-inline-action"
+                          type="button"
+                          onClick={() => setExpandedEnrollment(isExpanded ? null : entry.id)}
+                        >
+                          {isExpanded ? 'Hide steps' : 'View steps'}
+                        </button>
+                      </div>
+                    </div>
+                    {isExpanded && entry.items?.length > 0 && (
+                      <ol className="portal-step-list">
+                        {entry.items.map((item) => {
+                          const done = item.status === 'COMPLETED';
+                          const prereqDone = !item.prerequisiteSequenceNo || entry.items.some(
+                            (p) => p.sequenceNo === item.prerequisiteSequenceNo && p.status === 'COMPLETED'
+                          );
+                          const busy = updatingEnrollment === `${entry.id}-${item.pathItemId}`;
+                          return (
+                            <li key={item.pathItemId} className={done ? 'is-complete' : ''}>
+                              <div>
+                                <b>{item.sequenceNo}. {item.resourceTitle}</b>
+                                <small>
+                                  {item.resourceFormat} · {item.durationMinutes || 0} min
+                                  {item.prerequisiteSequenceNo && !prereqDone ? ` · Requires step ${item.prerequisiteSequenceNo}` : ''}
+                                </small>
+                              </div>
+                              <div className="portal-step-actions">
+                                {item.resourceUrl && <a href={item.resourceUrl} target="_blank" rel="noreferrer">Open ↗</a>}
+                                <button
+                                  type="button"
+                                  className="portal-inline-action"
+                                  disabled={busy || (!done && !prereqDone)}
+                                  onClick={() => updateStepStatus(entry.id, item.pathItemId, done ? 'NOT_STARTED' : 'COMPLETED')}
+                                >
+                                  {busy ? 'Saving…' : done ? 'Completed ✓' : prereqDone ? 'Mark complete' : 'Locked'}
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                  </article>
+                );
+              })}</div>
             </section>
             <section className="portal-section">
               <div className="portal-section-heading"><div><span className="portal-eyebrow">PICKED FOR YOU</span><h2>Recommended resources</h2></div></div>
@@ -116,10 +191,21 @@ export default function LearnerDashboard() {
           </div>
           <aside className="portal-dashboard-aside">
             <section className="portal-section portal-notification-panel">
-              <div className="portal-section-heading"><div><span className="portal-eyebrow">UPDATES</span><h2>Notifications</h2></div></div>
+              <div className="portal-section-heading">
+                <div><span className="portal-eyebrow">UPDATES</span><h2>Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}</h2></div>
+                {unreadCount > 0 && <button type="button" className="portal-inline-action" onClick={markAllRead}>Mark read</button>}
+              </div>
               {errors.notifications && <p className="portal-alert" role="alert">{errors.notifications}</p>}
               {!loading && !errors.notifications && notifications.length === 0 && <p className="portal-empty-inline">You’re all caught up.</p>}
-              {notifications.slice(0, 5).map((notice, index) => <article className="portal-notification" key={notice.id || index}><i /><div><b>{notice.title || 'OpenPath update'}</b><p>{notice.message || notice.body || 'There is a new update for your learning space.'}</p></div></article>)}
+              {notifications.slice(0, 5).map((notice, index) => (
+                <article className={`portal-notification ${notice.read ? 'is-read' : ''}`} key={notice.id || index}>
+                  <i />
+                  <div>
+                    <b>{notice.title || 'OpenPath update'}</b>
+                    <p>{notice.message || notice.body || 'There is a new update for your learning space.'}</p>
+                  </div>
+                </article>
+              ))}
             </section>
             <LearningResources compact />
           </aside>

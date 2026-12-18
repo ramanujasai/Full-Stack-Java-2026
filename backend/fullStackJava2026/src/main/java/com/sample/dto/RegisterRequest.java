@@ -7,18 +7,19 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RegisterRequest {
-    @NotBlank
+    @NotBlank(message = "Full name is required")
+    @Size(max = 120, message = "Name must be 120 characters or fewer")
     private String name;
-    
-    @Email
-    @NotBlank
+
+    @Email(message = "Please enter a valid email address")
+    @NotBlank(message = "Email is required")
     private String email;
-    
-    @NotBlank
+
+    @NotBlank(message = "Password is required")
+    @Size(min = 6, max = 120, message = "Password must be at least 6 characters")
     private String password;
-    
-    @NotBlank
+
     private String role;
-    
+
     private String preferredLanguage;
 }

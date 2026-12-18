@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api, { getErrorMessage, getPageItems } from '../services/api';
 import PortalLayout from '../components/PortalLayout';
 
@@ -73,7 +74,10 @@ export default function LearningPaths() {
               <div className="portal-path-info"><p className="portal-meta">{path.language?.toUpperCase()} · {path.level} · {path.totalDurationMinutes || 0} min</p><h2>{path.title}</h2><p>{path.description || 'A structured learning path.'}</p><div className="portal-path-creator">Created by {path.creatorName || 'OpenPath contributor'}</div>
                 {path.currentUserEnrollmentId && path.currentUserEnrollmentId !== true ? <div className="portal-path-progress"><span>Progress</span><b>{path.completionPercent || 0}%</b><div className="portal-progress"><span style={{ width: `${path.completionPercent || 0}%` }} /></div></div> : null}
                 <details className="portal-path-details"><summary>View path resources ({path.items?.length || path.totalItems || 0})</summary><ol>{(path.items || []).map((item) => <li key={item.id || item.sequenceNo}><b>{item.sequenceNo}. {item.resourceTitle}</b><span>{item.resourceFormat} · {item.durationMinutes || 0} min</span>{item.prerequisiteSequenceNo && <small>Complete step {item.prerequisiteSequenceNo} first</small>}</li>)}</ol></details>
-                <button className={`portal-button ${path.currentUserEnrollmentId ? 'portal-button-secondary' : 'portal-button-primary'}`} type="button" disabled={Boolean(path.currentUserEnrollmentId) || enrolling === path.id} onClick={() => enroll(path.id)}>{path.currentUserEnrollmentId ? 'Enrolled' : enrolling === path.id ? 'Enrolling…' : 'Enroll in path'}</button>
+                <div className="portal-path-actions">
+                  <button className={`portal-button ${path.currentUserEnrollmentId ? 'portal-button-secondary' : 'portal-button-primary'}`} type="button" disabled={Boolean(path.currentUserEnrollmentId) || enrolling === path.id} onClick={() => enroll(path.id)}>{path.currentUserEnrollmentId ? 'Enrolled' : enrolling === path.id ? 'Enrolling…' : 'Enroll in path'}</button>
+                  {path.currentUserEnrollmentId && <Link className="portal-inline-action" to="/dashboard">Continue in My Learning →</Link>}
+                </div>
               </div>
             </article>
           ))}

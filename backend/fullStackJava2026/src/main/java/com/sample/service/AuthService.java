@@ -4,55 +4,112 @@ import com.sample.dto.AuthResponse;
 import com.sample.dto.RegisterRequest;
 import com.sample.entity.Role;
 import com.sample.entity.User;
+import com.sample.exception.ApiException;
 import com.sample.repos.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 @Service
 public class AuthService {
-    
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
-    
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, 
-                      JwtTokenProvider jwtTokenProvider) {
+
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtTokenProvider jwtTokenProvider) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
     }
-    
+
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email already registered");
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmail(email)) {
+            throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
-        
+
+        Role requestedRole = resolveSelfRegistrationRole(request.getRole());
+        String language = (request.getPreferredLanguage() != null && !request.getPreferredLanguage().isBlank())
+                ? request.getPreferredLanguage().trim().toLowerCase(Locale.ROOT)
+                : "en";
+
         User user = User.builder()
-                .name(request.getName())
-                .email(request.getEmail())
+                .name(request.getName().trim())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role(Role.valueOf(request.getRole().toUpperCase()))
-                .preferredLanguage(request.getPreferredLanguage() != null ? 
-                        request.getPreferredLanguage() : "en")
+                .role(requestedRole)
+                .preferredLanguage(language)
+                .active(true)
                 .build();
-        
+
         userRepository.save(user);
-        String token = jwtTokenProvider.generateToken(user.getEmail());
-        
-        return new AuthResponse(token, user.getId(), user.getEmail(), 
-                user.getRole().toString(), "User registered successfully");
+        String token = jwtTokenProvider.generateToken(user);
+
+        return AuthResponse.builder()
+                .token(token)
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .role(user.getRole().name())
+                .preferredLanguage(user.getPreferredLanguage())
+                .message("User registered successfully")
+                .build();
     }
-    
-    public AuthResponse login(String email, String password) {
+
+    public AuthResponse login(String rawEmail, String password) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new RuntimeException("Invalid password");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
-        
-        String token = jwtTokenProvider.generateToken(user.getEmail());
-        return new AuthResponse(token, user.getId(), user.getEmail(), 
-                user.getRole().toString(), "Login successful");
+
+        if (!user.isActive()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This account has been deactivated. Contact an administrator.");
+        }
+
+        String token = jwtTokenProvider.generateToken(user);
+        return AuthResponse.builder()
+                .token(token)
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .role(user.getRole().name())
+                .preferredLanguage(user.getPreferredLanguage())
+                .message("Login successful")
+                .build();
+    }
+
+    public AuthResponse getCurrentUserProfile(User user) {
+        return AuthResponse.builder()
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .role(user.getRole().name())
+                .preferredLanguage(user.getPreferredLanguage())
+                .message("Authenticated")
+                .build();
+    }
+
+    private Role resolveSelfRegistrationRole(String rawRole) {
+        if (rawRole == null || rawRole.isBlank()) {
+            return Role.LEARNER;
+        }
+        Role parsed;
+        try {
+            parsed = Role.valueOf(rawRole.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Unsupported role: " + rawRole);
+        }
+        if (parsed != Role.LEARNER && parsed != Role.CONTRIBUTOR) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Self-registration is restricted to LEARNER and CONTRIBUTOR accounts.");
+        }
+        return parsed;
     }
 }

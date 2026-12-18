@@ -12,7 +12,7 @@ export default function ContributorDashboard() {
   const [paths, setPaths] = useState([]);
   const [form, setForm] = useState(emptyResource);
   const [editingId, setEditingId] = useState(null);
-  const [pathForm, setPathForm] = useState({ title: '', description: '', topic: '', language: 'en', level: 'BEGINNER', resourceIds: [] });
+  const [pathForm, setPathForm] = useState({ title: '', description: '', topic: '', language: 'en', level: 'BEGINNER', sequentialPrereqs: true, resourceIds: [] });
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [pathMessage, setPathMessage] = useState('');
@@ -56,6 +56,17 @@ export default function ContributorDashboard() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const deleteDraft = async (resourceId) => {
+    setError('');
+    try {
+      await api.delete(`/resources/${resourceId}`);
+      setResources((curr) => curr.filter((r) => r.id !== resourceId));
+      if (editingId === resourceId) resetForm();
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Could not delete draft.'));
+    }
+  };
+
   const submitResource = async (event) => {
     event.preventDefault();
     setSaving(true);
@@ -85,15 +96,32 @@ export default function ContributorDashboard() {
     if (!selected.length) { setPathMessage('Select at least one approved resource.'); return; }
     try {
       await api.post('/learning-paths', {
-        title: pathForm.title, description: pathForm.description, topic: pathForm.topic,
-        language: pathForm.language, level: pathForm.level,
-        items: selected.map((resourceId, index) => ({ resourceId: Number(resourceId), sequenceNo: index + 1 })),
+        title: pathForm.title,
+        description: pathForm.description,
+        topic: pathForm.topic,
+        language: pathForm.language,
+        level: pathForm.level,
+        items: selected.map((resourceId, index) => ({
+          resourceId: Number(resourceId),
+          sequenceNo: index + 1,
+          prerequisiteSequenceNo: pathForm.sequentialPrereqs && index > 0 ? index : null,
+        })),
       });
       setPathMessage('Learning path created and published.');
-      setPathForm({ title: '', description: '', topic: '', language: 'en', level: 'BEGINNER', resourceIds: [] });
+      setPathForm({ title: '', description: '', topic: '', language: 'en', level: 'BEGINNER', sequentialPrereqs: true, resourceIds: [] });
       await loadData();
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Could not create the learning path.'));
+    }
+  };
+
+  const deletePath = async (pathId) => {
+    setError('');
+    try {
+      await api.delete(`/learning-paths/${pathId}`);
+      setPaths((curr) => curr.filter((p) => p.id !== pathId));
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Could not delete learning path.'));
     }
   };
 
@@ -143,7 +171,20 @@ export default function ContributorDashboard() {
                 <label className="portal-field-wide"><span>Description *</span><textarea value={pathForm.description} onChange={(e) => setPathForm({ ...pathForm, description: e.target.value })} rows="3" required /></label>
                 <label><span>Language</span><select value={pathForm.language} onChange={(e) => setPathForm({ ...pathForm, language: e.target.value })}><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select></label>
                 <label><span>Level</span><select value={pathForm.level} onChange={(e) => setPathForm({ ...pathForm, level: e.target.value })}><option value="BEGINNER">Beginner</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></select></label>
-                <fieldset className="portal-checklist portal-field-wide"><legend>Choose approved resources in the order you want them</legend>{approved.map((resource) => <label key={resource.id}><input type="checkbox" checked={pathForm.resourceIds.includes(String(resource.id))} onChange={() => togglePathResource(resource.id)} />{resource.title}</label>)}{approved.length === 0 && <p className="portal-empty-inline">No approved resources are available for path building.</p>}</fieldset>
+                <label className="portal-checkbox portal-field-wide"><input type="checkbox" checked={pathForm.sequentialPrereqs} onChange={(e) => setPathForm({ ...pathForm, sequentialPrereqs: e.target.checked })} /><span>Enforce sequential prerequisites (step N requires step N-1)</span></label>
+                <fieldset className="portal-checklist portal-field-wide">
+                  <legend>Choose approved resources in order ({pathForm.resourceIds.length} selected)</legend>
+                  {approved.map((resource) => {
+                    const orderIdx = pathForm.resourceIds.indexOf(String(resource.id));
+                    return (
+                      <label key={resource.id}>
+                        <input type="checkbox" checked={orderIdx >= 0} onChange={() => togglePathResource(resource.id)} />
+                        <span>{orderIdx >= 0 ? `#${orderIdx + 1} · ` : ''}{resource.title}</span>
+                      </label>
+                    );
+                  })}
+                  {approved.length === 0 && <p className="portal-empty-inline">No approved resources are available for path building.</p>}
+                </fieldset>
                 <button className="portal-button portal-button-primary portal-field-wide" type="submit" disabled={approved.length === 0}>Create learning path</button>
               </form>
             </section>
@@ -152,9 +193,31 @@ export default function ContributorDashboard() {
             <div className="portal-section-heading"><div><span className="portal-eyebrow">STATUS TRACKING</span><h2>Your submissions</h2></div></div>
             {loading && <p className="portal-empty-inline">Loading…</p>}
             {!loading && resources.length === 0 && <p className="portal-empty-inline">No submissions yet.</p>}
-            {resources.map((resource) => <article className="portal-submission" key={resource.id}><span className={`portal-status status-${String(resource.status || '').toLowerCase()}`}>{resource.status}</span><h3>{resource.title}</h3><p>{resource.topic} · {resource.format}</p>{resource.review?.comments && <blockquote>Reviewer feedback: {resource.review.comments}</blockquote>}{resource.status === 'DRAFT' || resource.status === 'CHANGES_REQUESTED' ? <button type="button" className="portal-inline-action" onClick={() => startEdit(resource)}>Edit and resubmit</button> : null}</article>)}
+            {resources.map((resource) => (
+              <article className="portal-submission" key={resource.id}>
+                <span className={`portal-status status-${String(resource.status || '').toLowerCase()}`}>{resource.status}</span>
+                <h3>{resource.title}</h3>
+                <p>{resource.topic} · {resource.format}</p>
+                {resource.review?.comments && <blockquote>Reviewer feedback: {resource.review.comments}</blockquote>}
+                <div className="portal-inline-links">
+                  {(resource.status === 'DRAFT' || resource.status === 'CHANGES_REQUESTED') && (
+                    <button type="button" className="portal-inline-action" onClick={() => startEdit(resource)}>Edit and resubmit</button>
+                  )}
+                  {resource.status === 'DRAFT' && (
+                    <button type="button" className="portal-inline-action portal-danger-link" onClick={() => deleteDraft(resource.id)}>Delete draft</button>
+                  )}
+                </div>
+              </article>
+            ))}
             <div className="portal-section-heading portal-submission-path-heading"><div><span className="portal-eyebrow">YOUR COLLECTIONS</span><h2>Learning paths</h2></div></div>
-            {paths.map((path) => <article className="portal-submission" key={path.id}><span className={`portal-status status-${String(path.status || '').toLowerCase()}`}>{path.status}</span><h3>{path.title}</h3><p>{path.totalItems || 0} resources · {path.totalDurationMinutes || 0} min</p></article>)}
+            {paths.map((path) => (
+              <article className="portal-submission" key={path.id}>
+                <span className={`portal-status status-${String(path.status || '').toLowerCase()}`}>{path.status}</span>
+                <h3>{path.title}</h3>
+                <p>{path.totalItems || 0} resources · {path.totalDurationMinutes || 0} min</p>
+                <button type="button" className="portal-inline-action portal-danger-link" onClick={() => deletePath(path.id)}>Delete path</button>
+              </article>
+            ))}
           </aside>
         </div>
       </div>
