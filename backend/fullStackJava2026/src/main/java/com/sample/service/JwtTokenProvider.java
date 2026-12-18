@@ -6,11 +6,11 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Service
@@ -22,15 +22,19 @@ public class JwtTokenProvider {
     @Value("${app.jwt.expiration}")
     private long jwtExpiration;
 
-    private SecretKey getSigningKey() {
-        byte[] keyBytes;
+    @PostConstruct
+    public void validateSecret() {
         try {
-            byte[] decoded = Decoders.BASE64.decode(jwtSecret);
-            keyBytes = decoded.length >= 64 ? decoded : jwtSecret.getBytes(StandardCharsets.UTF_8);
+            if (Decoders.BASE64.decode(jwtSecret).length < 64) {
+                throw new IllegalStateException("JWT_SECRET must decode to at least 64 bytes for HS512.");
+            }
         } catch (IllegalArgumentException ex) {
-            keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+            throw new IllegalStateException("JWT_SECRET must be a valid Base64-encoded key of at least 64 bytes.", ex);
         }
-        return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    private SecretKey getSigningKey() {
+        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
     }
 
     public String generateToken(User user) {
