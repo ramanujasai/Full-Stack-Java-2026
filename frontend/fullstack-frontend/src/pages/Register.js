@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
+import api from '../services/api';
+import { dashboardPathForRole } from '../services/auth';
 
 function MailIcon() { return <svg className="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>; }
 function UserIcon() { return <svg className="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>; }
@@ -29,13 +30,10 @@ export default function Register() {
     setError('');
     
     try {
-      const response = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/auth/register`,
-        formData
-      );
+      const response = await api.post('/auth/register', formData);
       localStorage.setItem('token', response.data.token);
       localStorage.setItem('user', JSON.stringify(response.data));
-      navigate('/home');
+      navigate(dashboardPathForRole(response.data.role), { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');
     } finally {
@@ -46,22 +44,19 @@ export default function Register() {
   return (
     <main className="auth-shell">
       <section className="auth-story">
-        <Link className="brand" to="/login"><span className="brand-mark">&lt;/&gt;</span> CodeCraft</Link>
+        <Link className="brand" to="/resources"><span className="brand-mark">O</span> OpenPath</Link>
         <div className="story-content">
-          <span className="story-kicker">Start today</span>
-          <h1>Turn curiosity into <em>capability.</em></h1>
-          <p>Follow guided paths, complete practical challenges, and build a portfolio that proves what you know.</p>
-          <div className="story-proof">
-            <div className="avatar-stack"><span>AK</span><span>JM</span><span>SR</span><span>+8</span></div>
-            <div><strong>12,000+ learners</strong><small>building better careers</small></div>
-          </div>
+          <span className="story-kicker">Start your learning journey</span>
+          <h1>Learning belongs <em>to everyone.</em></h1>
+          <p>Discover accessible resources and structured learning paths shaped around your language, level and connectivity.</p>
+          <div className="story-proof"><div><strong>Inclusive access</strong><small>SDG 4 · SDG 10 alignment</small></div></div>
         </div>
       </section>
       <section className="auth-panel">
         <div className="auth-form-wrap">
           <div className="auth-heading">
             <h2>Create your account</h2>
-            <p>Start your learning journey in under a minute.</p>
+            <p>Create an account and find learning resources that work for you.</p>
           </div>
           {error && <p className="error-message">{error}</p>}
           <form className="auth-form" onSubmit={handleSubmit}>

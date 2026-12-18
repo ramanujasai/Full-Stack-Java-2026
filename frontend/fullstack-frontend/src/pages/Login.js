@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
+import api from '../services/api';
+import { dashboardPathForRole } from '../services/auth';
 
 function MailIcon() {
   return <svg className="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>;
@@ -29,13 +30,10 @@ export default function Login() {
     setError('');
     
     try {
-      const response = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/auth/login`,
-        formData
-      );
+      const response = await api.post('/auth/login', formData);
       localStorage.setItem('token', response.data.token);
       localStorage.setItem('user', JSON.stringify(response.data));
-      navigate('/home');
+      navigate(dashboardPathForRole(response.data.role), { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
     } finally {
@@ -46,22 +44,19 @@ export default function Login() {
   return (
     <main className="auth-shell">
       <section className="auth-story">
-        <Link className="brand" to="/login"><span className="brand-mark">&lt;/&gt;</span> CodeCraft</Link>
+        <Link className="brand" to="/resources"><span className="brand-mark">O</span> OpenPath</Link>
         <div className="story-content">
-          <span className="story-kicker">Build your future</span>
-          <h1>Learn by building <em>real things.</em></h1>
-          <p>Structured learning paths, hands-on projects, and a community that helps you grow from beginner to job-ready.</p>
-          <div className="story-proof">
-            <div className="avatar-stack"><span>AK</span><span>JM</span><span>SR</span><span>+8</span></div>
-            <div><strong>12,000+ learners</strong><small>building better careers</small></div>
-          </div>
+          <span className="story-kicker">Learning without barriers</span>
+          <h1>Knowledge should be <em>within reach.</em></h1>
+          <p>Find accessible, language-aware and low-bandwidth learning resources, then follow a path at your own pace.</p>
+          <div className="story-proof"><div><strong>Inclusive access</strong><small>SDG 4 · SDG 10 alignment</small></div></div>
         </div>
       </section>
       <section className="auth-panel">
         <div className="auth-form-wrap">
           <div className="auth-heading">
             <h2>Welcome back</h2>
-            <p>Continue learning from where you left off.</p>
+            <p>Sign in to continue your OpenPath learning journey.</p>
           </div>
           {error && <p className="error-message">{error}</p>}
           <form className="auth-form" onSubmit={handleSubmit}>
@@ -79,7 +74,7 @@ export default function Login() {
             </div>
             <button className="primary-button" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign in to your account'}</button>
           </form>
-          <p className="auth-switch">New to CodeCraft? <Link className="text-link" to="/register">Create an account</Link></p>
+          <p className="auth-switch">New to OpenPath? <Link className="text-link" to="/register">Create an account</Link></p>
         </div>
       </section>
     </main>
