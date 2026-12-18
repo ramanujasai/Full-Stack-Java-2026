@@ -2,6 +2,7 @@ package com.sample.config;
 
 import com.sample.entity.*;
 import com.sample.repos.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Component
-@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true")
 public class DataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
@@ -19,17 +20,20 @@ public class DataSeeder implements CommandLineRunner {
     private final LearningPathRepository pathRepository;
     private final AccessibilityReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
+    private final String adminPassword;
 
     public DataSeeder(UserRepository userRepository,
                       LearningResourceRepository resourceRepository,
                       LearningPathRepository pathRepository,
                       AccessibilityReviewRepository reviewRepository,
-                      PasswordEncoder passwordEncoder) {
+                      PasswordEncoder passwordEncoder,
+                      @Value("${app.seed.admin-password:}") String adminPassword) {
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.pathRepository = pathRepository;
         this.reviewRepository = reviewRepository;
         this.passwordEncoder = passwordEncoder;
+        this.adminPassword = adminPassword;
     }
 
     @Override
@@ -38,11 +42,14 @@ public class DataSeeder implements CommandLineRunner {
         if (userRepository.count() > 0) {
             return;
         }
+        if (adminPassword == null || adminPassword.length() < 12) {
+            throw new IllegalStateException("APP_SEED_ADMIN_PASSWORD must be set to at least 12 characters when APP_SEED_ENABLED=true.");
+        }
 
         User admin = userRepository.save(User.builder()
                 .name("OpenPath Admin")
                 .email("admin@openpath.edu")
-                .password(passwordEncoder.encode("Admin@123"))
+                .password(passwordEncoder.encode(adminPassword))
                 .role(Role.ADMIN)
                 .preferredLanguage("en")
                 .active(true)
