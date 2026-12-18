@@ -79,9 +79,6 @@ Defined the initial database relationships to support resource submission, acces
 
 Successfully completed the initial design and foundation phase of the OpenPath project. Analysed the problem statement, identified major requirements and proposed solutions, aligned the project with relevant SDGs, defined system actors, designed the system architecture, prepared the Use Case and ER diagrams, and established the GitHub repository.
 
-## System Design Diagrams
+## Project Design Diagrams
 
-The following document contains the project design diagrams, including the Use Case Diagram, System Architecture Diagram, and Entity Relationship Diagram.
-
-[View / Download OpenPath Design Diagrams](Images.docx)
-
+[Click here to view or download the Project Design Diagrams (DOCX)](Images.docx)
