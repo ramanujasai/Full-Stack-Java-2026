@@ -44,9 +44,8 @@ public class EnrollmentService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot enroll in an unpublished learning path.");
         }
 
-        Optional<Enrollment> existing = enrollmentRepository.findByUserIdAndLearningPathId(learner.getId(), pathId);
-        if (existing.isPresent()) {
-            return toDto(existing.get());
+        if (enrollmentRepository.existsByUserIdAndLearningPathId(learner.getId(), pathId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "You are already enrolled in this learning path.");
         }
 
         Enrollment enrollment = enrollmentRepository.save(Enrollment.builder()
@@ -59,6 +58,7 @@ public class EnrollmentService {
         for (PathItem item : path.getItems()) {
             items.add(Progress.builder()
                     .enrollment(enrollment)
+                    .learner(learner)
                     .pathItem(item)
                     .status(ProgressStatus.NOT_STARTED)
                     .build());
@@ -166,6 +166,7 @@ public class EnrollmentService {
             if (!existingItemIds.contains(item.getId())) {
                 missing.add(Progress.builder()
                         .enrollment(enrollment)
+                        .learner(enrollment.getUser())
                         .pathItem(item)
                         .status(ProgressStatus.NOT_STARTED)
                         .build());
@@ -185,12 +186,14 @@ public class EnrollmentService {
                 .map(p -> {
                     PathItem item = p.getPathItem();
                     LearningResource res = item.getResource();
+                    String pathLang = enrollment.getLearningPath() != null ? enrollment.getLearningPath().getLanguage() : "en";
+                    ResourceLanguageVariant preferred = selectPreferredVariant(res, pathLang);
                     return EnrollmentDto.EnrollmentItemDto.builder()
                             .pathItemId(item.getId())
                             .resourceId(res.getId())
                             .resourceTitle(res.getTitle())
-                            .resourceUrl(res.getUrl())
-                            .resourceFormat(res.getFormat().name())
+                            .resourceUrl(preferred != null ? preferred.getUrl() : null)
+                            .resourceFormat(preferred != null ? preferred.getFormat().name() : "TEXT")
                             .durationMinutes(res.getDurationMinutes())
                             .sequenceNo(item.getSequenceNo())
                             .prerequisiteSequenceNo(item.getPrerequisiteSequenceNo())
@@ -219,5 +222,20 @@ public class EnrollmentService {
                 .completedAt(enrollment.getCompletedAt())
                 .items(itemDtos)
                 .build();
+    }
+
+    private ResourceLanguageVariant selectPreferredVariant(LearningResource resource, String preferredLang) {
+        List<ResourceLanguageVariant> variants = resource.getVariants();
+        if (variants == null || variants.isEmpty()) {
+            return null;
+        }
+        if (preferredLang != null && !preferredLang.isBlank()) {
+            for (ResourceLanguageVariant v : variants) {
+                if (preferredLang.equalsIgnoreCase(v.getLanguageCode())) {
+                    return v;
+                }
+            }
+        }
+        return variants.get(0);
     }
 }

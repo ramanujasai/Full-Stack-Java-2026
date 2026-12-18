@@ -1,20 +1,18 @@
 package com.sample.controllers;
 
-import com.sample.dto.BookmarkDto;
-import com.sample.dto.ResourceDto;
-import com.sample.dto.ResourceRequest;
-import com.sample.dto.ReviewSubmissionRequest;
+import com.sample.dto.*;
 import com.sample.entity.User;
 import com.sample.service.BookmarkService;
 import com.sample.service.CurrentUserService;
 import com.sample.service.ResourceService;
 import com.sample.service.ReviewService;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/resources")
@@ -36,24 +34,28 @@ public class ResourceController {
     }
 
     @GetMapping
-    public ResponseEntity<Page<ResourceDto>> listResources(
+    public ResponseEntity<PagedResponse<ResourceDto>> listResources(
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) String language,
+            @RequestParam(required = false) List<String> language,
             @RequestParam(required = false) String level,
-            @RequestParam(required = false) String format,
+            @RequestParam(required = false) List<String> format,
             @RequestParam(required = false) String topic,
             @RequestParam(required = false) Boolean lowBandwidth,
+            @RequestParam(required = false) Integer minDuration,
+            @RequestParam(required = false) Integer maxDuration,
+            @RequestParam(required = false) String durationRange,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size) {
+            @RequestParam(defaultValue = "20") int size) {
         User currentUser = currentUserService.getOptionalCurrentUser().orElse(null);
         return ResponseEntity.ok(resourceService.searchResources(
-                q, language, level, format, topic, lowBandwidth, status, page, size, currentUser));
+                q, language, level, format, topic, lowBandwidth,
+                minDuration, maxDuration, durationRange, status, page, size, currentUser));
     }
 
     @GetMapping("/mine")
     @PreAuthorize("hasAnyRole('CONTRIBUTOR', 'ADMIN')")
-    public ResponseEntity<Page<ResourceDto>> myResources(
+    public ResponseEntity<PagedResponse<ResourceDto>> myResources(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         User contributor = currentUserService.getCurrentUser();

@@ -8,13 +8,15 @@ import com.sample.exception.ApiException;
 import com.sample.repos.AccessibilityReviewRepository;
 import com.sample.repos.LearningResourceRepository;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collections;
-import java.util.Locale;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class ReviewService {
@@ -37,8 +39,19 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public Page<ResourceDto> getReviewQueue(int page, int size) {
         PageRequest pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100));
-        return resourceRepository.findByStatusOrderByCreatedAtAsc(ResourceStatus.SUBMITTED, pageable)
-                .map(resource -> resourceService.toDto(resource, Collections.emptySet(), null));
+        Page<LearningResource> queuePage = resourceRepository.findByStatusOrderByCreatedAtAsc(ResourceStatus.PENDING_REVIEW, pageable);
+        if (queuePage.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
+        }
+        List<Long> ids = queuePage.getContent().stream().map(LearningResource::getId).toList();
+        Map<Long, LearningResource> hydratedById = resourceRepository.findWithVariantsByIdIn(ids).stream()
+                .collect(Collectors.toMap(LearningResource::getId, Function.identity()));
+        List<ResourceDto> dtos = ids.stream()
+                .map(hydratedById::get)
+                .filter(Objects::nonNull)
+                .map(resource -> resourceService.toDto(resource, Collections.emptySet(), null))
+                .toList();
+        return new PageImpl<>(dtos, pageable, queuePage.getTotalElements());
     }
 
     @Transactional(readOnly = true)
@@ -50,39 +63,35 @@ public class ReviewService {
 
     @Transactional
     public ResourceDto submitReview(User reviewer, Long resourceId, ReviewSubmissionRequest request) {
-        LearningResource resource = resourceRepository.findById(resourceId)
+        LearningResource resource = resourceRepository.findDetailedById(resourceId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Resource not found."));
 
-        if (resource.getStatus() != ResourceStatus.SUBMITTED) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Only SUBMITTED resources can be reviewed.");
+        if (resource.getStatus() != ResourceStatus.PENDING_REVIEW) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Only PENDING_REVIEW resources can be reviewed.");
         }
 
-        ReviewDecision decision;
-        try {
-            decision = ReviewDecision.valueOf(request.getDecision().trim().toUpperCase(Locale.ROOT));
-        } catch (Exception ex) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid review decision: " + request.getDecision());
-        }
+        ReviewDecision decision = parseDecision(request.getDecision());
 
         AccessibilityChecklist checklist = request.getChecklist() != null
                 ? request.getChecklist().toEntity()
                 : new AccessibilityChecklist();
         String comments = request.getComments() != null ? request.getComments().trim() : "";
 
-        if (decision == ReviewDecision.APPROVED && !checklist.allVerified()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "All five accessibility criteria must be verified before approving.");
-        }
-        if (decision == ReviewDecision.CHANGES_REQUESTED && comments.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "Reviewer feedback comments are required when requesting changes.");
-        }
-
         if (decision == ReviewDecision.APPROVED) {
+            resourceService.validateCompletenessForPublication(resource);
+            if (!checklist.allVerified()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "All five accessibility criteria must be verified before approving.");
+            }
             resource.setStatus(ResourceStatus.APPROVED);
             resource.setAccessibilityVerified(true);
         } else {
-            resource.setStatus(ResourceStatus.CHANGES_REQUESTED);
+            if (comments.isBlank()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Reviewer feedback comments are required when rejecting a resource.");
+            }
+            resource.setStatus(ResourceStatus.REJECTED);
             resource.setAccessibilityVerified(false);
         }
         resourceRepository.save(resource);
@@ -98,13 +107,28 @@ public class ReviewService {
 
         String noticeTitle = decision == ReviewDecision.APPROVED
                 ? "Resource approved"
-                : "Changes requested on resource";
+                : "Resource review rejected";
         String noticeMessage = decision == ReviewDecision.APPROVED
-                ? "\"" + resource.getTitle() + "\" passed accessibility verification and is now published."
-                : "\"" + resource.getTitle() + "\" needs updates: " + comments;
+                ? "\"" + resource.getTitle() + "\" passed accessibility verification and is now published across all language variants."
+                : "\"" + resource.getTitle() + "\" was rejected and needs updates: " + comments;
         notificationService.notify(resource.getCreatedBy(), noticeTitle, noticeMessage,
-                decision == ReviewDecision.APPROVED ? "REVIEW_APPROVED" : "REVIEW_CHANGES");
+                decision == ReviewDecision.APPROVED ? "REVIEW_APPROVED" : "REVIEW_REJECTED");
 
         return resourceService.toDto(resource, Collections.emptySet(), savedReview);
+    }
+
+    private ReviewDecision parseDecision(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Review decision is required.");
+        }
+        String normalized = raw.trim().toUpperCase(Locale.ROOT);
+        if ("CHANGES_REQUESTED".equals(normalized)) {
+            return ReviewDecision.REJECTED;
+        }
+        try {
+            return ReviewDecision.valueOf(normalized);
+        } catch (Exception ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid review decision: " + raw);
+        }
     }
 }

@@ -2,8 +2,11 @@ package com.sample.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -11,11 +14,24 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "learning_resources")
+@Table(
+        name = "learning_resources",
+        indexes = {
+                @Index(name = "idx_resources_level", columnList = "level"),
+                @Index(name = "idx_resources_topic", columnList = "topic"),
+                @Index(name = "idx_resources_status", columnList = "status"),
+                @Index(name = "idx_resources_contributor_id", columnList = "contributor_id"),
+                @Index(name = "idx_resources_status_level", columnList = "status, level")
+        }
+)
 public class LearningResource {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "contributor_id", nullable = false)
+    private User createdBy;
 
     @Column(nullable = false)
     private String title;
@@ -26,35 +42,18 @@ public class LearningResource {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(nullable = false, length = 16)
-    private String language;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ResourceLevel level;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private ResourceFormat format;
-
     @Column(name = "duration_minutes", nullable = false)
-    private Integer durationMinutes;
-
-    @Column(nullable = false, length = 1000)
-    private String url;
-
-    @Column(name = "file_size_mb")
     @Builder.Default
-    private Double fileSizeMb = 0.0;
-
-    @Column(name = "low_bandwidth", nullable = false)
-    @Builder.Default
-    private boolean lowBandwidth = false;
+    private Integer durationMinutes = 15;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     @Builder.Default
-    private ResourceStatus status = ResourceStatus.SUBMITTED;
+    private ResourceStatus status = ResourceStatus.PENDING_REVIEW;
 
     @Column(name = "accessibility_verified", nullable = false)
     @Builder.Default
@@ -75,22 +74,46 @@ public class LearningResource {
     @Builder.Default
     private long viewCount = 0L;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by", nullable = false)
-    private User createdBy;
+    @OneToMany(mappedBy = "resource", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    @BatchSize(size = 50)
+    @Builder.Default
+    private List<ResourceLanguageVariant> variants = new ArrayList<>();
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @OneToMany(mappedBy = "resource", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<AccessibilityReview> reviews = new ArrayList<>();
+
+    @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP")
     private LocalDateTime updatedAt;
+
+    public void addVariant(ResourceLanguageVariant variant) {
+        if (variants == null) {
+            variants = new ArrayList<>();
+        }
+        variant.setResource(this);
+        variants.add(variant);
+    }
+
+    @Transient
+    public boolean isLowBandwidth(double maxMb) {
+        if (variants == null || variants.isEmpty()) {
+            return false;
+        }
+        return variants.stream().anyMatch(v -> v.isLowBandwidth(maxMb));
+    }
 
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
         if (createdAt == null) createdAt = now;
         if (updatedAt == null) updatedAt = now;
+        if (durationMinutes == null) durationMinutes = 15;
         if (selfReportedChecklist == null) selfReportedChecklist = new AccessibilityChecklist();
+        if (variants == null) variants = new ArrayList<>();
     }
 
     @PreUpdate

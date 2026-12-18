@@ -15,7 +15,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN')")
 public class AdminController {
 
     private final AdminService adminService;
@@ -33,12 +33,12 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getUsers(q, role));
     }
 
-    @PatchMapping("/users/{id}/role")
+    @PatchMapping({"/users/{id}/role", "/users/{id}/roles"})
     public ResponseEntity<AdminUserDto> updateUserRole(
             @PathVariable int id,
             @Valid @RequestBody RoleUpdateRequest request) {
         User admin = currentUserService.getCurrentUser();
-        return ResponseEntity.ok(adminService.updateUserRole(admin, id, request.getRole()));
+        return ResponseEntity.ok(adminService.updateUserRoles(admin, id, request));
     }
 
     @PatchMapping("/users/{id}/status")

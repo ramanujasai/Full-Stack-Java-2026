@@ -2,6 +2,8 @@ package com.sample.dto;
 
 import lombok.*;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -12,6 +14,7 @@ public class AuthResponse {
     private String name;
     private String email;
     private String role;
+    private List<String> roles;
     private String preferredLanguage;
     private String message;
 
@@ -20,6 +23,7 @@ public class AuthResponse {
         this.id = id;
         this.email = email;
         this.role = role;
+        this.roles = role != null ? List.of(role) : List.of();
         this.message = message;
     }
 }

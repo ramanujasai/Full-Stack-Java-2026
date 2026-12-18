@@ -11,7 +11,13 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "accessibility_reviews")
+@Table(
+        name = "accessibility_reviews",
+        indexes = {
+                @Index(name = "idx_reviews_resource_id", columnList = "resource_id"),
+                @Index(name = "idx_reviews_reviewer_id", columnList = "reviewer_id")
+        }
+)
 public class AccessibilityReview {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,7 +49,7 @@ public class AccessibilityReview {
     @Column(columnDefinition = "TEXT")
     private String comments;
 
-    @Column(name = "reviewed_at", nullable = false, updatable = false)
+    @Column(name = "reviewed_at", nullable = false, updatable = false, columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime reviewedAt;
 
     @PrePersist

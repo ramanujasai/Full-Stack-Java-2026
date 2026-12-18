@@ -76,7 +76,26 @@ class AuthServiceTest {
         assertEquals("Priya", res.getName());
         assertEquals("priya@example.com", res.getEmail());
         assertEquals("LEARNER", res.getRole());
+        assertEquals(java.util.List.of("LEARNER"), res.getRoles());
         assertEquals("te", res.getPreferredLanguage());
+    }
+
+    @Test
+    void registerSupportsMultipleSelfServiceRoles() {
+        RegisterRequest req = new RegisterRequest("Asha", "asha@example.com", "Secret123", null, java.util.List.of("LEARNER", "CONTRIBUTOR"), "hi");
+        when(userRepository.existsByEmail("asha@example.com")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(8);
+            return u;
+        });
+        when(jwtTokenProvider.generateToken(any(User.class))).thenReturn("jwt-multi");
+
+        AuthResponse res = authService.register(req);
+
+        assertEquals("jwt-multi", res.getToken());
+        assertEquals("LEARNER,CONTRIBUTOR", res.getRole());
+        assertEquals(java.util.List.of("LEARNER", "CONTRIBUTOR"), res.getRoles());
     }
 
     @Test

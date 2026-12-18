@@ -49,9 +49,13 @@ class EnrollmentServiceTest {
 
         learner = User.builder().id(5).name("Priya").email("priya@openpath.edu").role(Role.LEARNER).build();
         LearningResource r1 = LearningResource.builder()
-                .id(1L).title("Step 1").format(ResourceFormat.ARTICLE).durationMinutes(10).url("https://a.test").build();
+                .id(1L).title("Step 1").durationMinutes(10).build();
+        r1.addVariant(ResourceLanguageVariant.builder()
+                .id(101L).languageCode("en").format(ResourceFormat.ARTICLE).url("https://a.test").fileSizeMb(0.5).build());
         LearningResource r2 = LearningResource.builder()
-                .id(2L).title("Step 2").format(ResourceFormat.VIDEO).durationMinutes(15).url("https://b.test").build();
+                .id(2L).title("Step 2").durationMinutes(15).build();
+        r2.addVariant(ResourceLanguageVariant.builder()
+                .id(102L).languageCode("en").format(ResourceFormat.VIDEO).url("https://b.test").fileSizeMb(12.0).build());
 
         LearningPath path = LearningPath.builder()
                 .id(100L).title("Web Foundations").topic("Web").level(ResourceLevel.BEGINNER)

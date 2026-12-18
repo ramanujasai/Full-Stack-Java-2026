@@ -78,7 +78,7 @@ public class LearningPathService {
         LearningPath path = pathRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Learning path not found."));
         boolean privileged = currentUser != null
-                && (currentUser.getRole() == Role.ADMIN || path.getCreator().getId() == currentUser.getId());
+                && (currentUser.hasRole(Role.ADMIN) || path.getCreator().getId() == currentUser.getId());
         if (path.getStatus() != PathStatus.PUBLISHED && !privileged) {
             throw new ApiException(HttpStatus.FORBIDDEN, "This learning path is not published.");
         }
@@ -116,7 +116,7 @@ public class LearningPathService {
     public LearningPathDto updatePath(User actor, Long id, LearningPathRequest req) {
         LearningPath path = pathRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Learning path not found."));
-        if (actor.getRole() != Role.ADMIN && path.getCreator().getId() != actor.getId()) {
+        if (!actor.hasRole(Role.ADMIN) && path.getCreator().getId() != actor.getId()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You can only edit your own learning paths.");
         }
 
@@ -138,7 +138,7 @@ public class LearningPathService {
     public void deletePath(User actor, Long id) {
         LearningPath path = pathRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Learning path not found."));
-        if (actor.getRole() != Role.ADMIN && path.getCreator().getId() != actor.getId()) {
+        if (!actor.hasRole(Role.ADMIN) && path.getCreator().getId() != actor.getId()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You can only delete your own learning paths.");
         }
         pathRepository.delete(path);
@@ -156,9 +156,10 @@ public class LearningPathService {
                         "Duplicate sequence number: " + itemReq.getSequenceNo());
             }
             if (itemReq.getPrerequisiteSequenceNo() != null
-                    && itemReq.getPrerequisiteSequenceNo() >= itemReq.getSequenceNo()) {
+                    && (itemReq.getPrerequisiteSequenceNo() >= itemReq.getSequenceNo()
+                    || !seenSeq.contains(itemReq.getPrerequisiteSequenceNo()))) {
                 throw new ApiException(HttpStatus.BAD_REQUEST,
-                        "Prerequisite step must come before step " + itemReq.getSequenceNo());
+                        "Prerequisite step must exist and come before step " + itemReq.getSequenceNo());
             }
             LearningResource resource = resourceRepository.findById(itemReq.getResourceId())
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
@@ -180,16 +181,20 @@ public class LearningPathService {
     private LearningPathDto toDto(LearningPath path, Enrollment enrollment) {
         List<LearningPathDto.PathItemDto> itemDtos = path.getItems().stream()
                 .sorted(Comparator.comparingInt(PathItem::getSequenceNo))
-                .map(item -> LearningPathDto.PathItemDto.builder()
-                        .id(item.getId())
-                        .resourceId(item.getResource().getId())
-                        .resourceTitle(item.getResource().getTitle())
-                        .resourceUrl(item.getResource().getUrl())
-                        .resourceFormat(item.getResource().getFormat().name())
-                        .durationMinutes(item.getResource().getDurationMinutes())
-                        .sequenceNo(item.getSequenceNo())
-                        .prerequisiteSequenceNo(item.getPrerequisiteSequenceNo())
-                        .build())
+                .map(item -> {
+                    LearningResource res = item.getResource();
+                    ResourceLanguageVariant preferred = selectPreferredVariant(res, path.getLanguage());
+                    return LearningPathDto.PathItemDto.builder()
+                            .id(item.getId())
+                            .resourceId(res.getId())
+                            .resourceTitle(res.getTitle())
+                            .resourceUrl(preferred != null ? preferred.getUrl() : null)
+                            .resourceFormat(preferred != null ? preferred.getFormat().name() : "TEXT")
+                            .durationMinutes(res.getDurationMinutes())
+                            .sequenceNo(item.getSequenceNo())
+                            .prerequisiteSequenceNo(item.getPrerequisiteSequenceNo())
+                            .build();
+                })
                 .toList();
 
         int totalDuration = itemDtos.stream()
@@ -228,6 +233,21 @@ public class LearningPathService {
         return enrollmentRepository.findByUserIdOrderByEnrolledAtDesc(user.getId())
                 .stream()
                 .collect(Collectors.toMap(e -> e.getLearningPath().getId(), e -> e, (a, b) -> a));
+    }
+
+    private ResourceLanguageVariant selectPreferredVariant(LearningResource resource, String preferredLang) {
+        List<ResourceLanguageVariant> variants = resource.getVariants();
+        if (variants == null || variants.isEmpty()) {
+            return null;
+        }
+        if (preferredLang != null && !preferredLang.isBlank()) {
+            for (ResourceLanguageVariant v : variants) {
+                if (preferredLang.equalsIgnoreCase(v.getLanguageCode())) {
+                    return v;
+                }
+            }
+        }
+        return variants.get(0);
     }
 
     private ResourceLevel parseLevel(String raw) {

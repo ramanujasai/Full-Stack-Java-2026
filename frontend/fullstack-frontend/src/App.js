@@ -1,42 +1,130 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import LearnerDashboard from './pages/LearnerDashboard';
-import ContributorDashboard from './pages/ContributorDashboard';
-import ReviewerDashboard from './pages/ReviewerDashboard';
-import Resources from './pages/Resources';
-import LearningPaths from './pages/LearningPaths';
-import Unauthorized from './pages/Unauthorized';
-import AdminUsers from './pages/AdminUsers';
-import ProtectedRoute from './components/ProtectedRoute';
-import { dashboardPathForRole } from './services/auth';
+import ProtectedRoute, { RoleRoute } from './components/ProtectedRoute';
+import { dashboardPathForRole, getStoredUser } from './services/auth';
 
-function DashboardRedirect() {
-  if (!localStorage.getItem('token')) return <Navigate to="/login" replace />;
-  let user = null;
-  try { user = JSON.parse(localStorage.getItem('user') || 'null'); } catch { /* route guard handles invalid sessions */ }
-  return <Navigate to={dashboardPathForRole(user?.role)} replace />;
+const DiscoveryPage = lazy(() => import('./pages/DiscoveryPage'));
+const ResourceDetail = lazy(() => import('./pages/ResourceDetail'));
+const ReviewDashboard = lazy(() => import('./pages/ReviewDashboard'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+const ContributorDashboard = lazy(() => import('./pages/ContributorDashboard'));
+const LearnerDashboard = lazy(() => import('./pages/LearnerDashboard'));
+const LearningPaths = lazy(() => import('./pages/LearningPaths'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Unauthorized = lazy(() => import('./pages/Unauthorized'));
+
+function LoadingFallback() {
+  return (
+    <div className="portal-content" role="status" aria-live="polite">
+      <div className="portal-state">Loading OpenPath view…</div>
+    </div>
+  );
+}
+
+function DefaultEntryRedirect() {
+  const token = localStorage.getItem('token');
+  const user = getStoredUser();
+  if (!token || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  return <Navigate to={dashboardPathForRole(user)} replace />;
 }
 
 function App() {
   return (
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Routes>
-        <Route path="/" element={<Navigate to="/resources" replace />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/home" element={<DashboardRedirect />} />
-        <Route path="/resources" element={<Resources />} />
-        <Route path="/paths" element={<LearningPaths />} />
-        <Route path="/unauthorized" element={<Unauthorized />} />
-        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['LEARNER']}><LearnerDashboard /></ProtectedRoute>} />
-        <Route path="/contributor" element={<ProtectedRoute allowedRoles={['CONTRIBUTOR']}><ContributorDashboard /></ProtectedRoute>} />
-        <Route path="/contributor/dashboard" element={<ProtectedRoute allowedRoles={['CONTRIBUTOR']}><ContributorDashboard /></ProtectedRoute>} />
-        <Route path="/reviewer" element={<ProtectedRoute allowedRoles={['REVIEWER']}><ReviewerDashboard /></ProtectedRoute>} />
-        <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminUsers /></ProtectedRoute>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<LoadingFallback />}>
+        <Routes>
+          <Route path="/" element={<DefaultEntryRedirect />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/home" element={<DefaultEntryRedirect />} />
+          <Route
+            path="/resources"
+            element={
+              <ProtectedRoute>
+                <DiscoveryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/resources/:id"
+            element={
+              <ProtectedRoute>
+                <ResourceDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/paths"
+            element={
+              <ProtectedRoute>
+                <LearningPaths />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/unauthorized" element={<Unauthorized />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['LEARNER']}>
+                <LearnerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/contributor"
+            element={
+              <RoleRoute allowedRoles={['CONTRIBUTOR', 'ADMIN']}>
+                <ContributorDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/contributor/dashboard"
+            element={
+              <RoleRoute allowedRoles={['CONTRIBUTOR', 'ADMIN']}>
+                <ContributorDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/reviewer"
+            element={
+              <RoleRoute allowedRoles={['REVIEWER', 'ADMIN']}>
+                <ReviewDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute allowedRoles={['REVIEWER', 'ADMIN']}>
+                <AnalyticsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminPanel />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminPanel />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<DefaultEntryRedirect />} />
+        </Routes>
+      </Suspense>
     </Router>
   );
 }

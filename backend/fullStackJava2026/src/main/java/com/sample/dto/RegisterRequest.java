@@ -3,6 +3,8 @@ package com.sample.dto;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -21,5 +23,15 @@ public class RegisterRequest {
 
     private String role;
 
+    private List<String> roles;
+
     private String preferredLanguage;
+
+    public RegisterRequest(String name, String email, String password, String role, String preferredLanguage) {
+        this.name = name;
+        this.email = email;
+        this.password = password;
+        this.role = role;
+        this.preferredLanguage = preferredLanguage;
+    }
 }

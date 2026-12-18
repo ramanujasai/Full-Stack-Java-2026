@@ -10,7 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Locale;
+import java.util.*;
 
 @Service
 public class AuthService {
@@ -32,7 +32,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
 
-        Role requestedRole = resolveSelfRegistrationRole(request.getRole());
+        Set<Role> requestedRoles = resolveSelfRegistrationRoles(request);
         String language = (request.getPreferredLanguage() != null && !request.getPreferredLanguage().isBlank())
                 ? request.getPreferredLanguage().trim().toLowerCase(Locale.ROOT)
                 : "en";
@@ -41,23 +41,15 @@ public class AuthService {
                 .name(request.getName().trim())
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role(requestedRole)
                 .preferredLanguage(language)
                 .active(true)
                 .build();
+        user.setRoleSet(requestedRoles);
 
         userRepository.save(user);
         String token = jwtTokenProvider.generateToken(user);
 
-        return AuthResponse.builder()
-                .token(token)
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .role(user.getRole().name())
-                .preferredLanguage(user.getPreferredLanguage())
-                .message("User registered successfully")
-                .build();
+        return toAuthResponse(user, token, "User registered successfully");
     }
 
     public AuthResponse login(String rawEmail, String password) {
@@ -74,42 +66,55 @@ public class AuthService {
         }
 
         String token = jwtTokenProvider.generateToken(user);
+        return toAuthResponse(user, token, "Login successful");
+    }
+
+    public AuthResponse getCurrentUserProfile(User user) {
+        return toAuthResponse(user, null, "Authenticated");
+    }
+
+    private AuthResponse toAuthResponse(User user, String token, String message) {
+        List<String> roleNames = user.getRoleSet().stream().map(Enum::name).toList();
+        String commaRoles = String.join(",", roleNames);
         return AuthResponse.builder()
                 .token(token)
                 .id(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
-                .role(user.getRole().name())
+                .role(commaRoles)
+                .roles(roleNames)
                 .preferredLanguage(user.getPreferredLanguage())
-                .message("Login successful")
+                .message(message)
                 .build();
     }
 
-    public AuthResponse getCurrentUserProfile(User user) {
-        return AuthResponse.builder()
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .role(user.getRole().name())
-                .preferredLanguage(user.getPreferredLanguage())
-                .message("Authenticated")
-                .build();
-    }
+    private Set<Role> resolveSelfRegistrationRoles(RegisterRequest request) {
+        List<String> rawList = new ArrayList<>();
+        if (request.getRoles() != null && !request.getRoles().isEmpty()) {
+            rawList.addAll(request.getRoles());
+        } else if (request.getRole() != null && !request.getRole().isBlank()) {
+            for (String part : request.getRole().split(",")) {
+                if (!part.isBlank()) {
+                    rawList.add(part);
+                }
+            }
+        }
 
-    private Role resolveSelfRegistrationRole(String rawRole) {
-        if (rawRole == null || rawRole.isBlank()) {
-            return Role.LEARNER;
+        Set<Role> resolved = EnumSet.of(Role.LEARNER);
+        for (String rawRole : rawList) {
+            if (rawRole == null || rawRole.isBlank()) continue;
+            Role parsed;
+            try {
+                parsed = Role.valueOf(rawRole.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Unsupported role: " + rawRole);
+            }
+            if (parsed != Role.LEARNER && parsed != Role.CONTRIBUTOR) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        "Self-registration is restricted to LEARNER and CONTRIBUTOR accounts.");
+            }
+            resolved.add(parsed);
         }
-        Role parsed;
-        try {
-            parsed = Role.valueOf(rawRole.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Unsupported role: " + rawRole);
-        }
-        if (parsed != Role.LEARNER && parsed != Role.CONTRIBUTOR) {
-            throw new ApiException(HttpStatus.FORBIDDEN,
-                    "Self-registration is restricted to LEARNER and CONTRIBUTOR accounts.");
-        }
-        return parsed;
+        return resolved;
     }
 }

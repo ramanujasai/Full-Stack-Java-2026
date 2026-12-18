@@ -34,10 +34,12 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(User user) {
+        String commaRoles = String.join(",", user.getRoleSet().stream().map(Enum::name).toList());
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
-                .claim("role", user.getRole().name())
+                .claim("role", commaRoles)
+                .claim("roles", commaRoles)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpiration))
                 .signWith(getSigningKey(), Jwts.SIG.HS512)

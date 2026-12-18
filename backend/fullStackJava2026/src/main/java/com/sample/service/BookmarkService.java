@@ -38,11 +38,14 @@ public class BookmarkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Only approved resources can be bookmarked.");
         }
 
-        Bookmark bookmark = bookmarkRepository.findByUserIdAndResourceId(user.getId(), resourceId)
-                .orElseGet(() -> bookmarkRepository.save(Bookmark.builder()
-                        .user(user)
-                        .resource(resource)
-                        .build()));
+        if (bookmarkRepository.existsByUserIdAndResourceId(user.getId(), resourceId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Resource is already bookmarked.");
+        }
+
+        Bookmark bookmark = bookmarkRepository.save(Bookmark.builder()
+                .user(user)
+                .resource(resource)
+                .build());
 
         return toDto(bookmark);
     }

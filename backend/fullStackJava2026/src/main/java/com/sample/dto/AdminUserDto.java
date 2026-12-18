@@ -3,6 +3,7 @@ package com.sample.dto;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -13,6 +14,7 @@ public class AdminUserDto {
     private String name;
     private String email;
     private String role;
+    private List<String> roles;
     private String preferredLanguage;
     private boolean active;
     private LocalDateTime createdAt;

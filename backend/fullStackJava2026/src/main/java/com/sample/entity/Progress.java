@@ -11,9 +11,16 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "progress", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"enrollment_id", "path_item_id"})
-})
+@Table(
+        name = "progress",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_progress_enrollment_item", columnNames = {"enrollment_id", "path_item_id"})
+        },
+        indexes = {
+                @Index(name = "idx_progress_learner_id", columnList = "learner_id"),
+                @Index(name = "idx_progress_enrollment_id", columnList = "enrollment_id")
+        }
+)
 public class Progress {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,6 +29,10 @@ public class Progress {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "enrollment_id", nullable = false)
     private Enrollment enrollment;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "learner_id")
+    private User learner;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "path_item_id", nullable = false)
@@ -34,4 +45,12 @@ public class Progress {
 
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
+
+    @PrePersist
+    @PreUpdate
+    protected void syncLearner() {
+        if (learner == null && enrollment != null) {
+            learner = enrollment.getUser();
+        }
+    }
 }

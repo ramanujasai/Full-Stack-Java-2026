@@ -1,12 +1,17 @@
 package com.sample.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.*;
+
+import java.util.List;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class RoleUpdateRequest {
-    @NotBlank(message = "Role is required")
     private String role;
+    private List<String> roles;
+
+    public RoleUpdateRequest(String role) {
+        this.role = role;
+    }
 }

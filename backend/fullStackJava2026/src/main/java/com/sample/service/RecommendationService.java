@@ -31,7 +31,7 @@ public class RecommendationService {
 
     @Transactional(readOnly = true)
     public List<ResourceDto> getRecommendations(User user) {
-        List<LearningResource> approved = resourceRepository.findByStatus(ResourceStatus.APPROVED);
+        List<LearningResource> approved = resourceRepository.findWithVariantsByStatus(ResourceStatus.APPROVED);
         if (approved.isEmpty()) {
             return Collections.emptyList();
         }
@@ -56,23 +56,26 @@ public class RecommendationService {
         String userLang = user.getPreferredLanguage() != null
                 ? user.getPreferredLanguage().toLowerCase(Locale.ROOT)
                 : "en";
+        double maxMb = resourceService.getLowBandwidthMaxMb();
 
         return approved.stream()
                 .sorted((a, b) -> Integer.compare(
-                        score(b, userLang, preferredTopics, bookmarkedIds),
-                        score(a, userLang, preferredTopics, bookmarkedIds)
+                        score(b, userLang, preferredTopics, bookmarkedIds, maxMb),
+                        score(a, userLang, preferredTopics, bookmarkedIds, maxMb)
                 ))
                 .limit(6)
                 .map(r -> resourceService.toDto(r, bookmarkedIds, null))
                 .toList();
     }
 
-    private int score(LearningResource r, String userLang, Set<String> preferredTopics, Set<Long> bookmarkedIds) {
+    private int score(LearningResource r, String userLang, Set<String> preferredTopics, Set<Long> bookmarkedIds, double maxMb) {
         int s = 0;
-        if (r.getLanguage() != null && r.getLanguage().equalsIgnoreCase(userLang)) s += 5;
+        boolean matchesLang = r.getVariants() != null && r.getVariants().stream()
+                .anyMatch(v -> v.getLanguageCode() != null && v.getLanguageCode().equalsIgnoreCase(userLang));
+        if (matchesLang) s += 5;
         if (r.getTopic() != null && preferredTopics.contains(r.getTopic().toLowerCase(Locale.ROOT))) s += 4;
         if (r.isAccessibilityVerified()) s += 3;
-        if (r.isLowBandwidth()) s += 2;
+        if (r.isLowBandwidth(maxMb)) s += 2;
         if (!bookmarkedIds.contains(r.getId())) s += 2;
         if (r.getViewCount() > 0) s += 1;
         return s;

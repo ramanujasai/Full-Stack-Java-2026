@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,7 +37,7 @@ class ReviewServiceTest {
     private ReviewService reviewService;
     private User reviewer;
     private User contributor;
-    private LearningResource submittedResource;
+    private LearningResource pendingResource;
 
     @BeforeEach
     void setUp() {
@@ -45,23 +46,37 @@ class ReviewServiceTest {
 
         reviewer = User.builder().id(2).name("Maya").email("maya@openpath.edu").role(Role.REVIEWER).build();
         contributor = User.builder().id(3).name("Arjun").email("arjun@openpath.edu").role(Role.CONTRIBUTOR).build();
-        submittedResource = LearningResource.builder()
+
+        pendingResource = LearningResource.builder()
                 .id(10L)
                 .title("Accessible React Guide")
                 .topic("React")
-                .language("en")
                 .level(ResourceLevel.BEGINNER)
-                .format(ResourceFormat.ARTICLE)
                 .durationMinutes(20)
-                .url("https://react.dev")
-                .status(ResourceStatus.SUBMITTED)
+                .status(ResourceStatus.PENDING_REVIEW)
                 .createdBy(contributor)
                 .build();
+        pendingResource.addVariant(ResourceLanguageVariant.builder()
+                .id(100L)
+                .languageCode("en")
+                .url("https://react.dev")
+                .fileSizeMb(1.2)
+                .format(ResourceFormat.ARTICLE)
+                .lowBandwidth(true)
+                .build());
+        pendingResource.addVariant(ResourceLanguageVariant.builder()
+                .id(101L)
+                .languageCode("te")
+                .url("https://react.dev/te")
+                .fileSizeMb(15.0)
+                .format(ResourceFormat.VIDEO)
+                .lowBandwidth(false)
+                .build());
     }
 
     @Test
     void approveRequiresAllFiveChecklistItems() {
-        when(resourceRepository.findById(10L)).thenReturn(Optional.of(submittedResource));
+        when(resourceRepository.findDetailedById(10L)).thenReturn(Optional.of(pendingResource));
         ChecklistDto incomplete = new ChecklistDto(true, true, false, true, true);
         ReviewSubmissionRequest req = new ReviewSubmissionRequest("APPROVED", incomplete, "Looks good");
 
@@ -70,8 +85,8 @@ class ReviewServiceTest {
     }
 
     @Test
-    void approveVerifiesResourceAndNotifiesContributor() {
-        when(resourceRepository.findById(10L)).thenReturn(Optional.of(submittedResource));
+    void approveVerifiesWholeResourceAndAllVariantsAndNotifiesContributor() {
+        when(resourceRepository.findDetailedById(10L)).thenReturn(Optional.of(pendingResource));
         when(resourceRepository.save(any(LearningResource.class))).thenAnswer(inv -> inv.getArgument(0));
         when(reviewRepository.save(any(AccessibilityReview.class))).thenAnswer(inv -> {
             AccessibilityReview rev = inv.getArgument(0);
@@ -85,15 +100,39 @@ class ReviewServiceTest {
 
         assertEquals("APPROVED", result.getStatus());
         assertTrue(result.isAccessibilityVerified());
+        assertEquals(2, result.getVariants().size());
         verify(notificationService).notify(eq(contributor), anyString(), anyString(), eq("REVIEW_APPROVED"));
     }
 
     @Test
-    void requestChangesRequiresComments() {
-        when(resourceRepository.findById(10L)).thenReturn(Optional.of(submittedResource));
-        ReviewSubmissionRequest req = new ReviewSubmissionRequest("CHANGES_REQUESTED", new ChecklistDto(), "   ");
+    void rejectRequiresCommentsAndUpdatesResourceStatus() {
+        when(resourceRepository.findDetailedById(10L)).thenReturn(Optional.of(pendingResource));
+        ReviewSubmissionRequest missingComments = new ReviewSubmissionRequest("REJECTED", new ChecklistDto(), "   ");
 
-        ApiException ex = assertThrows(ApiException.class, () -> reviewService.submitReview(reviewer, 10L, req));
+        ApiException ex = assertThrows(ApiException.class, () -> reviewService.submitReview(reviewer, 10L, missingComments));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+
+        when(resourceRepository.save(any(LearningResource.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(reviewRepository.save(any(AccessibilityReview.class))).thenAnswer(inv -> {
+            AccessibilityReview rev = inv.getArgument(0);
+            rev.setId(100L);
+            return rev;
+        });
+
+        ResourceDto rejected = reviewService.submitReview(reviewer, 10L,
+                new ReviewSubmissionRequest("REJECTED", new ChecklistDto(), "Missing captions on Telugu video"));
+        assertEquals("REJECTED", rejected.getStatus());
+        assertFalse(rejected.isAccessibilityVerified());
+    }
+
+    @Test
+    void approveRejectsIncompleteVariantsWith422() {
+        pendingResource.setVariants(List.of());
+        when(resourceRepository.findDetailedById(10L)).thenReturn(Optional.of(pendingResource));
+        ChecklistDto full = new ChecklistDto(true, true, true, true, true);
+
+        ApiException ex = assertThrows(ApiException.class, () -> reviewService.submitReview(
+                reviewer, 10L, new ReviewSubmissionRequest("APPROVED", full, "Ok")));
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatus());
     }
 }

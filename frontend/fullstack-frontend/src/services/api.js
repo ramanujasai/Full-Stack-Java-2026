@@ -26,6 +26,11 @@ api.interceptors.response.use(
 );
 
 export function getErrorMessage(error, fallback) {
+  const fieldErrors = error.response?.data?.errors;
+  if (fieldErrors && typeof fieldErrors === 'object') {
+    const firstField = Object.values(fieldErrors)[0];
+    if (firstField) return firstField;
+  }
   return error.response?.data?.message || error.response?.data?.error || fallback;
 }
 
