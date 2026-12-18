@@ -2,6 +2,7 @@ package com.sample.config;
 
 import com.sample.entity.*;
 import com.sample.repos.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Component
-@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true")
 public class DataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
@@ -19,17 +20,29 @@ public class DataSeeder implements CommandLineRunner {
     private final LearningPathRepository pathRepository;
     private final AccessibilityReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
+    private final String adminPassword;
+    private final String reviewerPassword;
+    private final String contributorPassword;
+    private final String learnerPassword;
 
     public DataSeeder(UserRepository userRepository,
                       LearningResourceRepository resourceRepository,
                       LearningPathRepository pathRepository,
                       AccessibilityReviewRepository reviewRepository,
-                      PasswordEncoder passwordEncoder) {
+                      PasswordEncoder passwordEncoder,
+                      @Value("${app.seed.admin-password:}") String adminPassword,
+                      @Value("${app.seed.reviewer-password:}") String reviewerPassword,
+                      @Value("${app.seed.contributor-password:}") String contributorPassword,
+                      @Value("${app.seed.learner-password:}") String learnerPassword) {
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.pathRepository = pathRepository;
         this.reviewRepository = reviewRepository;
         this.passwordEncoder = passwordEncoder;
+        this.adminPassword = adminPassword;
+        this.reviewerPassword = reviewerPassword;
+        this.contributorPassword = contributorPassword;
+        this.learnerPassword = learnerPassword;
     }
 
     @Override
@@ -38,11 +51,17 @@ public class DataSeeder implements CommandLineRunner {
         if (userRepository.count() > 0) {
             return;
         }
+        if (adminPassword == null || adminPassword.length() < 12
+                || reviewerPassword == null || reviewerPassword.length() < 12
+                || contributorPassword == null || contributorPassword.length() < 12
+                || learnerPassword == null || learnerPassword.length() < 12) {
+            throw new IllegalStateException("All APP_SEED_*_PASSWORD values must be set to at least 12 characters when APP_SEED_ENABLED=true.");
+        }
 
         User admin = userRepository.save(User.builder()
                 .name("OpenPath Admin")
                 .email("admin@openpath.edu")
-                .password(passwordEncoder.encode("Admin@123"))
+                .password(passwordEncoder.encode(adminPassword))
                 .role(Role.ADMIN)
                 .preferredLanguage("en")
                 .active(true)
@@ -51,7 +70,7 @@ public class DataSeeder implements CommandLineRunner {
         User reviewer = userRepository.save(User.builder()
                 .name("Maya Accessibility")
                 .email("reviewer@openpath.edu")
-                .password(passwordEncoder.encode("Reviewer@123"))
+                .password(passwordEncoder.encode(reviewerPassword))
                 .role(Role.REVIEWER)
                 .preferredLanguage("en")
                 .active(true)
@@ -60,7 +79,7 @@ public class DataSeeder implements CommandLineRunner {
         User contributor = userRepository.save(User.builder()
                 .name("Arjun Contributor")
                 .email("contributor@openpath.edu")
-                .password(passwordEncoder.encode("Contributor@123"))
+                .password(passwordEncoder.encode(contributorPassword))
                 .role(Role.CONTRIBUTOR)
                 .preferredLanguage("en")
                 .active(true)
@@ -69,7 +88,7 @@ public class DataSeeder implements CommandLineRunner {
         userRepository.save(User.builder()
                 .name("Priya Learner")
                 .email("learner@openpath.edu")
-                .password(passwordEncoder.encode("Learner@123"))
+                .password(passwordEncoder.encode(learnerPassword))
                 .role(Role.LEARNER)
                 .preferredLanguage("en")
                 .active(true)
