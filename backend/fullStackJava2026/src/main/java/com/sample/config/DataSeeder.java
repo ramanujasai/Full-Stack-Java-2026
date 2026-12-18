@@ -21,19 +21,28 @@ public class DataSeeder implements CommandLineRunner {
     private final AccessibilityReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
     private final String adminPassword;
+    private final String reviewerPassword;
+    private final String contributorPassword;
+    private final String learnerPassword;
 
     public DataSeeder(UserRepository userRepository,
                       LearningResourceRepository resourceRepository,
                       LearningPathRepository pathRepository,
                       AccessibilityReviewRepository reviewRepository,
                       PasswordEncoder passwordEncoder,
-                      @Value("${app.seed.admin-password:}") String adminPassword) {
+                      @Value("${app.seed.admin-password:}") String adminPassword,
+                      @Value("${app.seed.reviewer-password:}") String reviewerPassword,
+                      @Value("${app.seed.contributor-password:}") String contributorPassword,
+                      @Value("${app.seed.learner-password:}") String learnerPassword) {
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.pathRepository = pathRepository;
         this.reviewRepository = reviewRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminPassword = adminPassword;
+        this.reviewerPassword = reviewerPassword;
+        this.contributorPassword = contributorPassword;
+        this.learnerPassword = learnerPassword;
     }
 
     @Override
@@ -42,8 +51,9 @@ public class DataSeeder implements CommandLineRunner {
         if (userRepository.count() > 0) {
             return;
         }
-        if (adminPassword == null || adminPassword.length() < 12) {
-            throw new IllegalStateException("APP_SEED_ADMIN_PASSWORD must be set to at least 12 characters when APP_SEED_ENABLED=true.");
+        if (List.of(adminPassword, reviewerPassword, contributorPassword, learnerPassword).stream()
+                .anyMatch(password -> password == null || password.length() < 12)) {
+            throw new IllegalStateException("All APP_SEED_*_PASSWORD values must be set to at least 12 characters when APP_SEED_ENABLED=true.");
         }
 
         User admin = userRepository.save(User.builder()
@@ -58,7 +68,7 @@ public class DataSeeder implements CommandLineRunner {
         User reviewer = userRepository.save(User.builder()
                 .name("Maya Accessibility")
                 .email("reviewer@openpath.edu")
-                .password(passwordEncoder.encode("Reviewer@123"))
+                .password(passwordEncoder.encode(reviewerPassword))
                 .role(Role.REVIEWER)
                 .preferredLanguage("en")
                 .active(true)
@@ -67,7 +77,7 @@ public class DataSeeder implements CommandLineRunner {
         User contributor = userRepository.save(User.builder()
                 .name("Arjun Contributor")
                 .email("contributor@openpath.edu")
-                .password(passwordEncoder.encode("Contributor@123"))
+                .password(passwordEncoder.encode(contributorPassword))
                 .role(Role.CONTRIBUTOR)
                 .preferredLanguage("en")
                 .active(true)
@@ -76,7 +86,7 @@ public class DataSeeder implements CommandLineRunner {
         userRepository.save(User.builder()
                 .name("Priya Learner")
                 .email("learner@openpath.edu")
-                .password(passwordEncoder.encode("Learner@123"))
+                .password(passwordEncoder.encode(learnerPassword))
                 .role(Role.LEARNER)
                 .preferredLanguage("en")
                 .active(true)
