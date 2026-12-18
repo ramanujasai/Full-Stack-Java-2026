@@ -51,8 +51,10 @@ public class DataSeeder implements CommandLineRunner {
         if (userRepository.count() > 0) {
             return;
         }
-        if (List.of(adminPassword, reviewerPassword, contributorPassword, learnerPassword).stream()
-                .anyMatch(password -> password == null || password.length() < 12)) {
+        if (adminPassword == null || adminPassword.length() < 12
+                || reviewerPassword == null || reviewerPassword.length() < 12
+                || contributorPassword == null || contributorPassword.length() < 12
+                || learnerPassword == null || learnerPassword.length() < 12) {
             throw new IllegalStateException("All APP_SEED_*_PASSWORD values must be set to at least 12 characters when APP_SEED_ENABLED=true.");
         }
 
