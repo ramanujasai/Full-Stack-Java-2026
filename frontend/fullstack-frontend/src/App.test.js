@@ -189,3 +189,47 @@ test('login detects role change from stored role, updates localStorage, and disp
   expect(updatedUser.role).toBe('LEARNER,CONTRIBUTOR');
   expect(localStorage.getItem('token')).toBe('fresh-jwt');
 });
+
+test('forgot password button shows coming soon message', async () => {
+  window.history.replaceState({}, '', '/login');
+  render(<App />);
+  const forgotBtn = await screen.findByRole('button', { name: /forgot password\?/i }, { timeout: 4000 });
+  fireEvent.click(forgotBtn);
+  expect(await screen.findByRole('status')).toHaveTextContent(/forgot password will be introduced soon/i);
+});
+
+test('authenticated user can update name and preferred language on profile page', async () => {
+  localStorage.setItem('token', 'valid-token');
+  localStorage.setItem('user', JSON.stringify({
+    id: 4,
+    name: 'Priya',
+    email: 'learner@openpath.edu',
+    role: 'LEARNER',
+    preferredLanguage: 'en',
+  }));
+  api.put.mockResolvedValueOnce({
+    data: {
+      id: 4,
+      name: 'Priya Sharma',
+      email: 'learner@openpath.edu',
+      role: 'LEARNER',
+      preferredLanguage: 'te',
+    },
+  });
+
+  window.history.replaceState({}, '', '/profile');
+  render(<App />);
+
+  fireEvent.change(await screen.findByLabelText(/full name/i, {}, { timeout: 4000 }), {
+    target: { value: 'Priya Sharma' },
+  });
+  fireEvent.change(screen.getByLabelText(/preferred language/i), {
+    target: { value: 'te' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/profile updated successfully/i);
+  const stored = JSON.parse(localStorage.getItem('user'));
+  expect(stored.name).toBe('Priya Sharma');
+  expect(stored.preferredLanguage).toBe('te');
+});

@@ -1,6 +1,7 @@
 package com.sample.service;
 
 import com.sample.dto.AuthResponse;
+import com.sample.dto.ProfileUpdateRequest;
 import com.sample.dto.RegisterRequest;
 import com.sample.entity.Role;
 import com.sample.entity.User;
@@ -112,5 +113,25 @@ class AuthServiceTest {
 
         ApiException ex = assertThrows(ApiException.class, () -> authService.login("disabled@example.com", "Secret123"));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+    }
+
+    @Test
+    void updateProfileUpdatesNameAndPreferredLanguage() {
+        User existing = User.builder()
+                .id(12)
+                .name("Priya")
+                .email("priya@openpath.edu")
+                .password("encoded")
+                .role("LEARNER")
+                .preferredLanguage("en")
+                .active(true)
+                .build();
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AuthResponse updated = authService.updateProfile(existing, new ProfileUpdateRequest("Priya Sharma", "TE"));
+
+        assertEquals("Priya Sharma", updated.getName());
+        assertEquals("te", updated.getPreferredLanguage());
+        assertEquals("LEARNER", updated.getRole());
     }
 }

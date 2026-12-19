@@ -13,6 +13,7 @@ const LearnerDashboard = lazy(() => import('./pages/LearnerDashboard'));
 const LearningPaths = lazy(() => import('./pages/LearningPaths'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const Profile = lazy(() => import('./pages/Profile'));
 const Unauthorized = lazy(() => import('./pages/Unauthorized'));
 
 function LoadingFallback() {
@@ -62,6 +63,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <LearningPaths />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
               </ProtectedRoute>
             }
           />

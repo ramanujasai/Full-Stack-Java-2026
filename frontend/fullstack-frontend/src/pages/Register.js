@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../services/api';
 import { dashboardPathForRole, persistAuthSession } from '../services/auth';
+import { LANGUAGE_OPTIONS } from '../constants/languages';
 
 function MailIcon() { return <svg className="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>; }
 function UserIcon() { return <svg className="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>; }
@@ -107,10 +108,11 @@ export default function Register() {
             <div className="field">
               <label htmlFor="preferredLanguage">Preferred language</label>
               <select id="preferredLanguage" name="preferredLanguage" value={formData.preferredLanguage} onChange={handleChange}>
-                <option value="en">English</option>
-                <option value="te">Telugu</option>
-                <option value="hi">Hindi</option>
-                <option value="ta">Tamil</option>
+                {LANGUAGE_OPTIONS.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.label} ({lang.code})
+                  </option>
+                ))}
               </select>
             </div>
             <button className="primary-button" type="submit" disabled={loading}>{loading ? 'Creating account...' : 'Create free account'}</button>

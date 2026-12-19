@@ -13,6 +13,7 @@ function LockIcon() {
 export default function Login() {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
+  const [forgotMessage, setForgotMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -54,6 +55,9 @@ export default function Login() {
             <p>Sign in to continue your OpenPath learning journey.</p>
           </div>
           {error && <p className="error-message" role="alert">{error}</p>}
+          {forgotMessage && (
+            <p className="portal-success" role="status">{forgotMessage}</p>
+          )}
           <form className="auth-form" onSubmit={handleSubmit}>
             <div className="field">
               <label htmlFor="email">Email address</label>
@@ -68,6 +72,19 @@ export default function Login() {
                 <LockIcon />
                 <input id="password" type="password" name="password" placeholder="Enter your password" value={formData.password} onChange={handleChange} required />
               </div>
+            </div>
+            <div className="form-options">
+              <span />
+              <button
+                type="button"
+                className="portal-inline-action"
+                style={{ minHeight: 'auto', padding: 0 }}
+                onClick={() =>
+                  setForgotMessage('Forgot password will be introduced soon. Please contact an administrator if you need help accessing your account.')
+                }
+              >
+                Forgot password?
+              </button>
             </div>
             <button className="primary-button" type="submit" disabled={loading}>
               {loading ? 'Signing in...' : 'Sign in to your account'}

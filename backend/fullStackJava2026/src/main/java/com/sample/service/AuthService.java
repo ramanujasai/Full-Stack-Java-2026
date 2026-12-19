@@ -1,6 +1,7 @@
 package com.sample.service;
 
 import com.sample.dto.AuthResponse;
+import com.sample.dto.ProfileUpdateRequest;
 import com.sample.dto.RegisterRequest;
 import com.sample.entity.Role;
 import com.sample.entity.User;
@@ -71,6 +72,15 @@ public class AuthService {
 
     public AuthResponse getCurrentUserProfile(User user) {
         return toAuthResponse(user, null, "Authenticated");
+    }
+
+    public AuthResponse updateProfile(User user, ProfileUpdateRequest request) {
+        user.setName(request.getName().trim());
+        if (request.getPreferredLanguage() != null && !request.getPreferredLanguage().isBlank()) {
+            user.setPreferredLanguage(request.getPreferredLanguage().trim().toLowerCase(Locale.ROOT));
+        }
+        User saved = userRepository.save(user);
+        return toAuthResponse(saved, null, "Profile updated successfully");
     }
 
     private AuthResponse toAuthResponse(User user, String token, String message) {

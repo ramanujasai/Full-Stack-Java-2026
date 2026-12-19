@@ -57,6 +57,7 @@ export default function PortalLayout({ children, user, title }) {
           {isSignedIn && (hasRole('REVIEWER') || hasRole('ADMIN')) && <NavLink to="/reviewer">Review Queue</NavLink>}
           {isSignedIn && (hasRole('REVIEWER') || hasRole('ADMIN')) && <NavLink to="/analytics">Analytics</NavLink>}
           {isSignedIn && hasRole('ADMIN') && <NavLink to="/admin/users">Admin Panel</NavLink>}
+          {isSignedIn && <NavLink to="/profile">Profile</NavLink>}
         </nav>
         <div className="portal-user">
           {isSignedIn ? (

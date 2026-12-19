@@ -2,6 +2,7 @@ package com.sample.controllers;
 
 import com.sample.dto.AuthResponse;
 import com.sample.dto.LoginRequest;
+import com.sample.dto.ProfileUpdateRequest;
 import com.sample.dto.RegisterRequest;
 import com.sample.service.AuthService;
 import com.sample.service.CurrentUserService;
@@ -37,5 +38,10 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<AuthResponse> me() {
         return ResponseEntity.ok(authService.getCurrentUserProfile(currentUserService.getCurrentUser()));
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<AuthResponse> updateMe(@Valid @RequestBody ProfileUpdateRequest request) {
+        return ResponseEntity.ok(authService.updateProfile(currentUserService.getCurrentUser(), request));
     }
 }
