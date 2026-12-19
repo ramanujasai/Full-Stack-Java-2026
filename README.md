@@ -294,6 +294,3 @@ Prepared rich seed and demonstration data (`database/seed.sql`) covering:
 
 Completed the full-stack implementation, database constraints, security enforcement, validation/error handling, analytics reporting, Swagger/Postman documentation, README setup guide, and final demonstration with comprehensive test data—satisfying all OpenPath project deliverables.
 
-## Project Design Diagrams
-
-[Click here to view or download the Project Design Diagrams (DOCX)](Images.docx)
