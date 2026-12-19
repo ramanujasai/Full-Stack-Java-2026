@@ -189,6 +189,111 @@ Implemented validation and standardized JSON errors across frontend and backend:
 
 Completed a fully integrated, database-driven application connecting React forms and dashboards with Spring Boot REST APIs and MySQL, covering authentication, role-based access, validation, error handling, and end-to-end live workflows.the GitHub repository.
 
+
+
+
+# Day 3 – Final Integration, Analytics, Documentation, and Demonstration
+
+## 1. Working Java Spring Boot Backend and React Frontend
+
+Finalized and verified the complete full-stack **OpenPath – Inclusive Learning Access Platform**:
+
+- **Backend (`backend/`):** Built with **Java 21**, **Spring Boot 3.4.5**, **Spring Web**, **Spring Data JPA**, **Hibernate**, **Spring Security**, **JWT (`jjwt`)**, and **Bean Validation** running on port `8080` (`http://localhost:8080`).
+- **Frontend (`frontend/`):** Built with **React 18**, **React Router 6**, **Axios**, **Bootstrap 5**, and **Recharts** running via Vite on port `5173` (`http://localhost:5173`), featuring an emerald-green theme, responsive mobile/desktop layout, and Vite `/api` proxying to Spring Boot.
+- **Verification:** Passed backend automated tests (`mvn test` – `6/6` tests passing across `LearningPathCycleTest` and `OpenPathIntegrationTest`) and clean Vite production bundling (`npm run build`).
+
+## 2. MySQL Database with Relationships and Constraints
+
+Configured and populated the normalized **MySQL 8.0 (`openpath_db`)** schema (`database/schema.sql`) with primary keys, foreign keys, unique constraints, and performance indexes:
+
+- **13 Normalized Tables:** `users`, `user_roles`, `learning_resources`, `accessibility_reviews`, `learning_paths`, `path_items`, `enrollments`, `progress`, `bookmarks`, `resource_view_events`, `notifications`, `audit_logs`, and `platform_settings`.
+- **Integrity Rules Enforced:** Unique user emails (`uk_users_email`), one review record per resource (`uk_review_resource`), unique path step ordering (`uk_path_sequence`), role-junction mapping (`user_roles`), `NULL` file sizes preserved as `"Unknown"` instead of estimating, and cascading/restricted foreign keys (`ON DELETE CASCADE` / `RESTRICT`).
+
+## 3. Authentication and Role-Based Authorization
+
+Implemented stateless **JWT authentication** (`JwtService`, `JwtAuthenticationFilter`) and method/route-level **Role-Based Access Control (RBAC)** across four dedicated dashboards:
+
+- **Public Registration (`POST /api/auth/register`):** Allows users to register as **Learner** or **Content Contributor** (Reviewer and Admin self-registration is blocked for security governance).
+- **Dedicated Role Dashboards (`ProtectedRoute` & `@PreAuthorize`):**
+  - **Learner (`/learner/dashboard`):** Resource discovery, connectivity filtering (`LOW`, `MODERATE`, `HIGH`), bookmarks, learning-path enrollment, sequential progress tracking, and one-click **Become a Contributor** upgrade (`POST /api/users/me/become-contributor`).
+  - **Content Contributor (`/contributor/dashboard`):** Resource submission (`/contributor/submit`), resubmission on reviewer feedback, and ordered Learning Path Builder (`/contributor/paths/new`).
+  - **Content Reviewer (`/reviewer/dashboard`):** Multilingual review workspace with tabs for *Pending Review Queue*, *Changes Suggested*, and *Accepted / Approved*, checklist auditing, comments, and SDG/Accessibility Reports (`/reviewer/reports`).
+  - **Admin (`/admin/dashboard`):** Account activation/deactivation, primary & multi-role assignment, resource/path moderation, bandwidth settings, and audit logs.
+
+## 4. Complete Primary Business Workflows
+
+Delivered and verified end-to-end database-backed user journeys:
+
+1. **Content Publication Workflow:** Contributor submits resource + 5-item accessibility checklist (`PENDING_REVIEW`) → Reviewer inspects queue by language and either requests changes with comments (`CHANGES_REQUESTED`, triggering contributor alerts) or approves (`APPROVED`) → Resource becomes searchable to Learners with verified accessibility badges.
+2. **Guided Learning Workflow:** Contributor builds an ordered Learning Path with prerequisites (protected by DFS cycle detection) → Learner enrolls → Learner completes steps in prerequisite order while tracking live progress percentage and bookmarks.
+
+## 5. Input Validation and Exception Handling
+
+Implemented structured validation and error handling across frontend forms and `GlobalExceptionHandler`:
+
+- **400 Bad Request:** Field-level validation errors (`fieldErrors`) for invalid URLs, missing titles, negative durations, or invalid filter enums.
+- **401 Unauthorized / 403 Forbidden:** Blocks unauthenticated API calls, wrong-role actions, and progress updates by non-enrolled learners.
+- **404 Not Found / 409 Conflict / 422 Unprocessable Entity:** Handles missing records (`404`), duplicate registrations/enrollments/bookmarks (`409`), missing review comments when requesting changes (`422`), and circular learning-path prerequisites (`422`).
+
+## 6. Reports and Dashboards Based on Actual Application Records
+
+Built live analytics backed directly by MySQL records (`ReportService` + `AdminService` + `AccessibilityReportsPage`):
+
+- **SDG 4 & SDG 10 Accessibility Report (`GET /api/reports/accessibility` & `/export`):** Displays approved resource counts by language and format, verified accessibility percentage, low-bandwidth coverage, resource views (`resource_view_events`), path enrollments, and step completions—with one-click CSV export.
+- **Honest Measurement Separation:** Distinguishes discovery views from path enrollments and completed lessons, and clearly labels accessibility as *Self-Reported* until verified by a Reviewer.
+- **Admin Operational Dashboard (`GET /api/admin/reports/overview` & `/audit-logs`):** Tracks total users, resource statuses, published paths, and platform audit records.
+
+## 7. Project Architecture, Setup Instructions, API Documentation & Test Credentials
+
+### Logical Architecture
+`React UI (5173) + Axios` → `Vite /api Proxy` → `Spring Security + JWT` → `REST Controllers + DTO Validation` → `Service Layer` → `Spring Data JPA / Hibernate` → `MySQL 8.0 (openpath_db)`
+
+### Setup & Run Instructions
+1. **Database (MySQL 8.0 on port `3306`):**
+   - Configure `.env` (see `.env.example`) with `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET`.
+   - Import schema and seed data:
+     ```bash
+     mysql -u root -p < database/schema.sql
+     mysql -u root -p < database/seed.sql
+     ```
+2. **Backend (Spring Boot on port `8080`):**
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+3. **Frontend (React + Vite on port `5173`):**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Open **`http://localhost:5173`** in your browser.
+
+### API Documentation & Postman Collection
+- **OpenAPI / Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Postman Collection:** `postman/OpenPath.postman_collection.json` (50 requests organized into **Problem Statement Section G Core APIs** and **Additional Supporting APIs**, covering positive and negative `400`/`401`/`403`/`404`/`409`/`422` test cases).
+
+### Seeded Test Credentials
+Password for all demo accounts: **`OpenPath@123`**
+
+| Role | Email | Dashboard Route |
+| :--- | :--- | :--- |
+| **Learner** | `learner@openpath.org` | `/learner/dashboard` |
+| **Content Contributor** | `contributor@openpath.org` | `/contributor/dashboard` |
+| **Content Reviewer** | `reviewer@openpath.org` | `/reviewer/dashboard` |
+| **Admin** | `admin@openpath.org` | `/admin/dashboard` |
+
+## 8. Final Demonstration with Test Data
+
+Prepared rich seed and demonstration data (`database/seed.sql`) covering:
+- **Multilingual Catalogue:** Approved, pending-review, and changes-requested resources across **English (`en`), Telugu (`te`), Hindi (`hi`), Tamil (`ta`), and Kannada (`kn`)**.
+- **Technical Learning Path:** Ordered 5-step developer path (**HTML5 → CSS3 → JavaScript → Core Java → Spring Boot & MySQL**) demonstrating sequential prerequisites and completion tracking.
+- **Reviewer Queue & Feedback:** Over 10 pending multilingual items ready for live approval/rejection plus pre-seeded `CHANGES_REQUESTED` records with reviewer feedback for live resubmission demos.
+
+## 9. Day 3 Outcome
+
+Completed the full-stack implementation, database constraints, security enforcement, validation/error handling, analytics reporting, Swagger/Postman documentation, README setup guide, and final demonstration with comprehensive test data—satisfying all OpenPath project deliverables.
+
 ## Project Design Diagrams
 
 [Click here to view or download the Project Design Diagrams (DOCX)](Images.docx)
